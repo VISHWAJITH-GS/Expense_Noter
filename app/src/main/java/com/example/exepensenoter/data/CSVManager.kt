@@ -105,7 +105,7 @@ class CSVManager(private val context: Context) {
                                 note = parts[4],
                                 method = try { 
                                     val m = parts[5]
-                                    if (m == "BANK") PaymentMethod.GPAY else PaymentMethod.valueOf(m) 
+                                    if (m == "GPAY") PaymentMethod.BANK else PaymentMethod.valueOf(m) 
                                 } catch(_: Exception) { PaymentMethod.CASH },
                                 accountId = parts[6].ifBlank { null }
                             ))
@@ -183,7 +183,7 @@ class CSVManager(private val context: Context) {
                                 note = parts[4],
                                 method = try { 
                                     val m = parts[5]
-                                    if (m == "BANK") PaymentMethod.GPAY else PaymentMethod.valueOf(m)
+                                    if (m == "GPAY") PaymentMethod.BANK else PaymentMethod.valueOf(m)
                                 } catch(_: Exception) { PaymentMethod.CASH },
                                 accountId = parts[6].ifBlank { null }
                             )

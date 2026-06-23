@@ -9,7 +9,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.*
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.exepensenoter.ui.DashboardScreen
 import com.example.exepensenoter.ui.SettingsScreen
@@ -67,13 +70,23 @@ class MainActivity : ComponentActivity() {
                 AnimatedContent(
                     targetState = currentScreen,
                     transitionSpec = {
+                        val springSpec = spring<IntOffset>(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessLow
+                        )
                         if (targetState == Screen.Settings) {
-                            (slideInHorizontally { width -> width } + fadeIn()).togetherWith(
-                                slideOutHorizontally { width -> -width } + fadeOut()
+                            (slideInHorizontally(animationSpec = springSpec) { width -> width } + 
+                             slideInVertically(animationSpec = springSpec) { height -> height / 20 } +
+                             fadeIn()).togetherWith(
+                                slideOutHorizontally(animationSpec = springSpec) { width -> -width } + 
+                                fadeOut()
                             )
                         } else {
-                            (slideInHorizontally { width -> -width } + fadeIn()).togetherWith(
-                                slideOutHorizontally { width -> width } + fadeOut()
+                            (slideInHorizontally(animationSpec = springSpec) { width -> -width } + 
+                             slideInVertically(animationSpec = springSpec) { height -> height / 20 } +
+                             fadeIn()).togetherWith(
+                                slideOutHorizontally(animationSpec = springSpec) { width -> width } + 
+                                fadeOut()
                             )
                         }
                     },

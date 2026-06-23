@@ -1,7 +1,14 @@
 package com.example.exepensenoter.ui
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,12 +18,16 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -54,6 +65,8 @@ fun SettingsScreen(
     val loans by viewModel.loans
     val reminderEnabled by viewModel.reminderEnabled
     val reminderTime by viewModel.reminderTime
+    
+    val haptic = LocalHapticFeedback.current
 
     var showAddAccount by remember { mutableStateOf(false) }
     var showAddLoan by remember { mutableStateOf(false) }
@@ -70,7 +83,15 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text("Settings", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val scale by animateFloatAsState(if (isPressed) 0.8f else 1f, label = "backScale")
+                    
+                    IconButton(
+                        onClick = onBack,
+                        interactionSource = interactionSource,
+                        modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale)
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 }
@@ -98,6 +119,7 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (selectedMonth == 0) {
                                 viewModel.setSelectedMonth(11)
                                 viewModel.setSelectedYear(selectedYear - 1)
@@ -108,13 +130,22 @@ fun SettingsScreen(
                             Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Prev", modifier = Modifier.size(16.dp))
                         }
 
-                        Text(
-                            text = "${DateFormatSymbols().months[selectedMonth]} $selectedYear",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
+                        AnimatedContent(
+                            targetState = "${DateFormatSymbols().months[selectedMonth]} $selectedYear",
+                            transitionSpec = {
+                                (fadeIn() + slideInHorizontally { -20 }).togetherWith(fadeOut() + slideOutHorizontally { 20 })
+                            },
+                            label = "monthYearAnimation"
+                        ) { text ->
+                            Text(
+                                text = text,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        }
 
                         IconButton(onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (selectedMonth == 11) {
                                 viewModel.setSelectedMonth(0)
                                 viewModel.setSelectedYear(selectedYear + 1)
@@ -131,23 +162,49 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        val interactionSourceAll = remember { MutableInteractionSource() }
+                        val isPressedAll by interactionSourceAll.collectIsPressedAsState()
+                        val scaleAll by animateFloatAsState(if (isPressedAll) 0.95f else 1f, label = "filterAllScale")
+
                         FilterChip(
                             selected = selectedMethodFilter == null,
-                            onClick = { selectedMethodFilter = null },
-                            label = { Text("All") }
+                            onClick = { 
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedMethodFilter = null 
+                            },
+                            label = { Text("All") },
+                            interactionSource = interactionSourceAll,
+                            modifier = Modifier.graphicsLayer(scaleX = scaleAll, scaleY = scaleAll)
                         )
-                        PaymentMethod.values().forEach { method ->
+                        PaymentMethod.entries.forEach { method ->
+                            val interactionSource = remember { MutableInteractionSource() }
+                            val isPressed by interactionSource.collectIsPressedAsState()
+                            val scale by animateFloatAsState(if (isPressed) 0.95f else 1f, label = "filterScale")
+
                             FilterChip(
                                 selected = selectedMethodFilter == method,
-                                onClick = { selectedMethodFilter = method },
-                                label = { Text(method.name) }
+                                onClick = { 
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedMethodFilter = method 
+                                },
+                                label = { Text(method.name) },
+                                interactionSource = interactionSource,
+                                modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale)
                             )
                         }
                     }
 
+                    val interactionSourceVis = remember { MutableInteractionSource() }
+                    val isPressedVis by interactionSourceVis.collectIsPressedAsState()
+                    val scaleVis by animateFloatAsState(if (isPressedVis) 0.98f else 1f, label = "visualizeBtnScale")
+
                     Button(
-                        onClick = { showVisualize = !showVisualize },
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { 
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            showVisualize = !showVisualize 
+                        },
+                        modifier = Modifier.fillMaxWidth().graphicsLayer(scaleX = scaleVis, scaleY = scaleVis),
+                        interactionSource = interactionSourceVis,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (showVisualize) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
                         )
@@ -155,11 +212,17 @@ fun SettingsScreen(
                         Text(if (showVisualize) "Hide Insights" else "Show Insights & Trend")
                     }
 
-                    if (showVisualize) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        DataAnalysisView(transactions = recentTransactions, methodFilter = selectedMethodFilter)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        TrendChart(transactions = recentTransactions, month = selectedMonth, year = selectedYear, methodFilter = selectedMethodFilter)
+                    AnimatedVisibility(
+                        visible = showVisualize,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            DataAnalysisView(transactions = recentTransactions, methodFilter = selectedMethodFilter)
+                            Spacer(modifier = Modifier.height(16.dp))
+                            TrendChart(transactions = recentTransactions, month = selectedMonth, year = selectedYear, methodFilter = selectedMethodFilter)
+                        }
                     }
                 }
             }
@@ -176,24 +239,37 @@ fun SettingsScreen(
                             Text("Daily Reminder", fontWeight = FontWeight.Bold)
                             Text("Remind me to log expenses", fontSize = 12.sp, color = Color.Gray)
                         }
-                        Switch(checked = reminderEnabled, onCheckedChange = { viewModel.toggleDailyReminder(it) })
+                        Switch(
+                            checked = reminderEnabled, 
+                            onCheckedChange = { 
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleDailyReminder(it) 
+                            }
+                        )
                     }
-                    if (reminderEnabled) {
+                    AnimatedVisibility(
+                        visible = reminderEnabled,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
                         val context = LocalContext.current
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Reminder Time")
-                            TextButton(onClick = {
-                                val (h, m) = reminderTime.split(":").map { it.toInt() }
-                                android.app.TimePickerDialog(context, { _, hh, mm ->
-                                    viewModel.updateReminderTime("%02d:%02d".format(hh, mm))
-                                }, h, m, true).show()
-                            }) {
-                                Text(reminderTime, fontWeight = FontWeight.Bold)
+                        Column {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Reminder Time")
+                                TextButton(onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    val (h, m) = reminderTime.split(":").map { it.toInt() }
+                                    android.app.TimePickerDialog(context, { _, hh, mm ->
+                                        viewModel.updateReminderTime("%02d:%02d".format(hh, mm))
+                                    }, h, m, true).show()
+                                }) {
+                                    Text(reminderTime, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -202,49 +278,49 @@ fun SettingsScreen(
 
             Text("Bank Accounts", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             bankAccounts.forEach { account ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column {
-                            Text(account.bankName, fontWeight = FontWeight.Bold)
-                            Text(account.accountNumber, fontSize = 12.sp, color = Color.Gray)
-                        }
-                        Text("₹${"%.2f".format(account.balance)}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        IconButton(onClick = { viewModel.deleteBankAccount(account.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
-                        }
-                    }
-                }
+                BankAccountItem(
+                    account = account,
+                    onDelete = { viewModel.deleteBankAccount(account.id) },
+                    haptic = haptic
+                )
             }
-            Button(onClick = { showAddAccount = true }, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { 
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showAddAccount = true 
+                }, 
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
                 Text("Add Bank Account")
             }
 
             Text("Loan Management", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             loans.forEach { loan ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text(loan.bankName, fontWeight = FontWeight.Bold)
-                            Text(loan.loanType.getDisplayName(), color = MaterialTheme.colorScheme.secondary)
-                        }
-                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                            Text("EMI: ₹${"%.2f".format(loan.emiAmount)}", fontWeight = FontWeight.Medium)
-                            Text("Due Day: ${loan.dueDate}", fontWeight = FontWeight.Medium)
-                        }
-                        IconButton(onClick = { viewModel.deleteLoan(loan.id) }, modifier = Modifier.align(Alignment.End)) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
-                        }
-                    }
-                }
+                LoanItem(
+                    loan = loan,
+                    onDelete = { viewModel.deleteLoan(loan.id) },
+                    haptic = haptic
+                )
             }
-            Button(onClick = { showAddLoan = true }, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = { 
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showAddLoan = true 
+                }, 
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
                 Text("Add Loan")
             }
 
             Text("Storage & Data", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             
             Button(
-                onClick = onSetStorage,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onSetStorage()
+                },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
             ) {
@@ -253,14 +329,20 @@ fun SettingsScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = onImport,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onImport()
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
                 ) {
                     Text("Import Data")
                 }
                 Button(
-                    onClick = onExport,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onExport()
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
                 ) {
@@ -271,7 +353,10 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             Button(
-                onClick = { showClearConfirmation = true },
+                onClick = { 
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showClearConfirmation = true 
+                },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
             ) {
@@ -345,6 +430,7 @@ fun AddAccountDialog(onDismiss: () -> Unit, onSave: (String, String, Double) -> 
     var bankName by remember { mutableStateOf("") }
     var accountNumber by remember { mutableStateOf("") }
     var balance by remember { mutableStateOf("") }
+    val haptic = LocalHapticFeedback.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -357,17 +443,34 @@ fun AddAccountDialog(onDismiss: () -> Unit, onSave: (String, String, Double) -> 
             }
         },
         confirmButton = {
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (isPressed) 0.96f else 1f, label = "saveAccScale")
+            
             Button(
                 onClick = {
                     val bal = balance.toDoubleOrNull() ?: 0.0
                     if (bankName.isNotBlank() && accountNumber.isNotBlank()) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSave(bankName, accountNumber, bal)
                     }
                 },
+                interactionSource = interactionSource,
+                modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale),
                 enabled = bankName.isNotBlank() && accountNumber.isNotBlank()
-            ) { Text("SAVE") }
+            ) { Text("SAVE", fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } }
+        dismissButton = { 
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (isPressed) 0.96f else 1f, label = "cancelAccScale")
+
+            TextButton(
+                onClick = onDismiss,
+                interactionSource = interactionSource,
+                modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale)
+            ) { Text("CANCEL") } 
+        }
     )
 }
 
@@ -380,6 +483,7 @@ fun AddLoanDialog(onDismiss: () -> Unit, onSave: (Loan) -> Unit) {
     var emi by remember { mutableStateOf("") }
     var dueDate by remember { mutableIntStateOf(1) }
     var expandedType by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -389,12 +493,21 @@ fun AddLoanDialog(onDismiss: () -> Unit, onSave: (Loan) -> Unit) {
                 OutlinedTextField(value = bankName, onValueChange = { bankName = it }, label = { Text("Bank Name") }, modifier = Modifier.fillMaxWidth())
                 
                 Box {
-                    OutlinedButton(onClick = { expandedType = true }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { expandedType = true }, 
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text("Type: ${loanType.getDisplayName()}")
                     }
                     DropdownMenu(expanded = expandedType, onDismissRequest = { expandedType = false }) {
-                        LoanType.values().forEach { type ->
-                            DropdownMenuItem(text = { Text(type.getDisplayName()) }, onClick = { loanType = type; expandedType = false })
+                        LoanType.entries.forEach { type ->
+                            DropdownMenuItem(
+                                text = { Text(type.getDisplayName()) }, 
+                                onClick = { 
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    loanType = type; expandedType = false 
+                                }
+                            )
                         }
                     }
                 }
@@ -405,23 +518,49 @@ fun AddLoanDialog(onDismiss: () -> Unit, onSave: (Loan) -> Unit) {
                 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Text("Due Day: $dueDate")
-                    Slider(value = dueDate.toFloat(), onValueChange = { dueDate = it.toInt() }, valueRange = 1f..31f, steps = 30, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                    Slider(
+                        value = dueDate.toFloat(), 
+                        onValueChange = { 
+                            if (it.toInt() != dueDate) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            dueDate = it.toInt() 
+                        }, 
+                        valueRange = 1f..31f, 
+                        steps = 30, 
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                    )
                 }
             }
         },
         confirmButton = {
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (isPressed) 0.96f else 1f, label = "saveLoanScale")
+
             Button(
                 onClick = {
                     val p = principal.toDoubleOrNull() ?: 0.0
                     val i = interest.toDoubleOrNull() ?: 0.0
                     val e = emi.toDoubleOrNull() ?: 0.0
                     if (bankName.isNotBlank() && p > 0 && e > 0) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onSave(Loan(bankName = bankName, loanType = loanType, principalAmount = p, interestRate = i, emiAmount = e, startDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Calendar.getInstance().time), dueDate = dueDate))
                     }
-                }
-            ) { Text("SAVE") }
+                },
+                interactionSource = interactionSource,
+                modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale)
+            ) { Text("SAVE", fontWeight = FontWeight.Bold) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL") } }
+        dismissButton = { 
+            val interactionSource = remember { MutableInteractionSource() }
+            val isPressed by interactionSource.collectIsPressedAsState()
+            val scale by animateFloatAsState(if (isPressed) 0.96f else 1f, label = "cancelLoanScale")
+
+            TextButton(
+                onClick = onDismiss,
+                interactionSource = interactionSource,
+                modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale)
+            ) { Text("CANCEL") } 
+        }
     )
 }
 @Composable
@@ -571,3 +710,163 @@ fun TrendChart(transactions: List<Transaction>, month: Int, year: Int, methodFil
         }
     }
 }
+
+@Composable
+fun BankAccountItem(
+    account: BankAccount,
+    onDelete: () -> Unit,
+    haptic: androidx.compose.ui.hapticfeedback.HapticFeedback
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = account.bankName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "A/c: ${account.accountNumber}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "₹${"%.2f".format(account.balance)}",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+
+                Box {
+                    IconButton(onClick = { 
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showMenu = true 
+                    }) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Delete Account", color = Color.Red) },
+                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = Color.Red) },
+                            onClick = {
+                                showMenu = false
+                                onDelete()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LoanItem(
+    loan: Loan,
+    onDelete: () -> Unit,
+    haptic: androidx.compose.ui.hapticfeedback.HapticFeedback
+) {
+    var showMenu by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = loan.bankName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = loan.loanType.getDisplayName(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "EMI: ₹${"%.2f".format(loan.emiAmount)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "Due: Day ${loan.dueDate}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Box {
+                IconButton(onClick = { 
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    showMenu = true 
+                }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = "Options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Delete Loan", color = Color.Red) },
+                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = Color.Red) },
+                        onClick = {
+                            showMenu = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+

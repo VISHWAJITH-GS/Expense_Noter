@@ -1,13 +1,14 @@
 package com.example.exepensenoter.ui
 
 import androidx.compose.animation.*
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,7 +18,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +53,9 @@ fun DashboardScreen(
     val selectedYear by viewModel.selectedYear
     val selectedDay by viewModel.selectedDay
     val bankAccounts by viewModel.bankAccounts
+    val isLoading by viewModel.isLoading
+    
+    val haptic = LocalHapticFeedback.current
 
     var showDialog by remember { mutableStateOf<TransactionType?>(null) }
     var isExpanded by remember(currentRange) { mutableStateOf(false) }
@@ -65,7 +72,15 @@ fun DashboardScreen(
             CenterAlignedTopAppBar(
                 title = { Text("Expense Noter", fontWeight = FontWeight.Bold) },
                 actions = {
-                    IconButton(onClick = onOpenSettings) {
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val scale by animateFloatAsState(if (isPressed) 0.8f else 1f, label = "settingsScale")
+                    
+                    IconButton(
+                        onClick = onOpenSettings,
+                        interactionSource = interactionSource,
+                        modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale)
+                    ) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                 }
@@ -76,24 +91,33 @@ fun DashboardScreen(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 tonalElevation = 8.dp
             ) {
-                NavigationBarItem(
-                    selected = currentRange == ViewRange.YEAR,
-                    onClick = { viewModel.setRange(ViewRange.YEAR) },
-                    icon = { Icon(Icons.Default.DateRange, contentDescription = "Year") },
-                    label = { Text("YEAR", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
-                NavigationBarItem(
-                    selected = currentRange == ViewRange.DAY,
-                    onClick = { viewModel.setRange(ViewRange.DAY) },
-                    icon = { Icon(Icons.Default.Home, contentDescription = "Day") },
-                    label = { Text("DAY", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
-                NavigationBarItem(
-                    selected = currentRange == ViewRange.MONTH,
-                    onClick = { viewModel.setRange(ViewRange.MONTH) },
-                    icon = { Icon(Icons.Default.Info, contentDescription = "Month") },
-                    label = { Text("MONTH", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                )
+                ViewRange.entries.forEach { range ->
+                    val selected = currentRange == range
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isPressed by interactionSource.collectIsPressedAsState()
+                    val scale by animateFloatAsState(if (isPressed) 0.9f else 1f, label = "navItemScale")
+
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { 
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.setRange(range) 
+                        },
+                        interactionSource = interactionSource,
+                        modifier = Modifier.graphicsLayer(scaleX = scale, scaleY = scale),
+                        icon = { 
+                            Icon(
+                                imageVector = when(range) {
+                                    ViewRange.YEAR -> Icons.Default.DateRange
+                                    ViewRange.DAY -> Icons.Default.Home
+                                    ViewRange.MONTH -> Icons.Default.Info
+                                }, 
+                                contentDescription = range.name 
+                            ) 
+                        },
+                        label = { Text(range.name, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                    )
+                }
             }
         }
     ) { padding ->
@@ -117,6 +141,7 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 if (currentRange == ViewRange.MONTH) {
                                     if (selectedMonth == 0) {
                                         viewModel.setSelectedMonth(11)
@@ -136,9 +161,18 @@ fun DashboardScreen(
                             } else {
                                 "$selectedYear"
                             }
-                            Text(text = label, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            AnimatedContent(
+                                targetState = label,
+                                transitionSpec = {
+                                    (fadeIn() + slideInHorizontally { -20 }).togetherWith(fadeOut() + slideOutHorizontally { 20 })
+                                },
+                                label = "rangeLabelAnimation"
+                            ) { text ->
+                                Text(text = text, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            }
 
                             IconButton(onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 if (currentRange == ViewRange.MONTH) {
                                     if (selectedMonth == 11) {
                                         viewModel.setSelectedMonth(0)
@@ -159,26 +193,42 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = { viewModel.moveDay(-1) }) {
+                            IconButton(onClick = { 
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.moveDay(-1) 
+                            }) {
                                 Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Prev")
                             }
 
                             val context = LocalContext.current
                             val sdf = SimpleDateFormat("dd MMMM yyyy", Locale.getDefault())
-                            Text(
-                                text = if (isToday(selectedDay)) "Today" else sdf.format(selectedDay.time),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                modifier = Modifier.clickable {
-                                    DatePickerDialog(context, { _, y, m, d ->
-                                        val newCal = Calendar.getInstance()
-                                        newCal.set(y, m, d)
-                                        viewModel.setSelectedDay(newCal)
-                                    }, selectedDay.get(Calendar.YEAR), selectedDay.get(Calendar.MONTH), selectedDay.get(Calendar.DAY_OF_MONTH)).show()
-                                }
-                            )
+                            val dayLabel = if (isToday(selectedDay)) "Today" else sdf.format(selectedDay.time)
+                            
+                            AnimatedContent(
+                                targetState = dayLabel,
+                                transitionSpec = {
+                                    (fadeIn() + slideInHorizontally { it }).togetherWith(fadeOut() + slideOutHorizontally { -it })
+                                },
+                                label = "dayLabelAnimation"
+                            ) { text ->
+                                Text(
+                                    text = text,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                    modifier = Modifier.clickable {
+                                        DatePickerDialog(context, { _, y, m, d ->
+                                            val newCal = Calendar.getInstance()
+                                            newCal.set(y, m, d)
+                                            viewModel.setSelectedDay(newCal)
+                                        }, selectedDay.get(Calendar.YEAR), selectedDay.get(Calendar.MONTH), selectedDay.get(Calendar.DAY_OF_MONTH)).show()
+                                    }
+                                )
+                            }
 
-                            IconButton(onClick = { viewModel.moveDay(1) }) {
+                            IconButton(onClick = { 
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.moveDay(1) 
+                            }) {
                                 Icon(Icons.Default.ArrowForwardIos, contentDescription = "Next")
                             }
                         }
@@ -218,11 +268,24 @@ fun DashboardScreen(
                     ) {
                         Column {
                             // Add Income Button
+                            val incomeInteractionSource = remember { MutableInteractionSource() }
+                            val isIncomePressed by incomeInteractionSource.collectIsPressedAsState()
+                            val incomeScale by animateFloatAsState(
+                                targetValue = if (isIncomePressed) 0.96f else 1f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                label = "incomeBtnScale"
+                            )
+                            
                             Button(
-                                onClick = { showDialog = TransactionType.INCOME },
+                                onClick = { 
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showDialog = TransactionType.INCOME 
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(70.dp),
+                                    .height(70.dp)
+                                    .graphicsLayer(scaleX = incomeScale, scaleY = incomeScale),
+                                interactionSource = incomeInteractionSource,
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
@@ -232,11 +295,24 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.height(12.dp))
 
                             // Add Expense Button
+                            val expenseInteractionSource = remember { MutableInteractionSource() }
+                            val isExpensePressed by expenseInteractionSource.collectIsPressedAsState()
+                            val expenseScale by animateFloatAsState(
+                                targetValue = if (isExpensePressed) 0.96f else 1f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                label = "expenseBtnScale"
+                            )
+
                             Button(
-                                onClick = { showDialog = TransactionType.EXPENSE },
+                                onClick = { 
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showDialog = TransactionType.EXPENSE 
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(70.dp),
+                                    .height(70.dp)
+                                    .graphicsLayer(scaleX = expenseScale, scaleY = expenseScale),
+                                interactionSource = expenseInteractionSource,
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
@@ -322,9 +398,42 @@ fun DashboardScreen(
                 recentTransactions
             }
 
-            if (filteredTransactions.isEmpty()) {
+            if (isLoading && filteredTransactions.isEmpty()) {
+                items(5) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp)
+                            .padding(vertical = 4.dp)
+                            .background(Color.LightGray.copy(alpha = 0.3f), RoundedCornerShape(8.dp))
+                    )
+                }
+            } else if (filteredTransactions.isEmpty()) {
                 item {
-                    Text("No transactions found", color = Color.Gray)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        val infiniteTransition = rememberInfiniteTransition(label = "emptyState")
+                        val alpha by infiniteTransition.animateFloat(
+                            initialValue = 0.3f,
+                            targetValue = 0.7f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(1500),
+                                repeatMode = RepeatMode.Reverse
+                            ),
+                            label = "emptyAlpha"
+                        )
+                        
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            modifier = Modifier.size(48.dp).graphicsLayer(alpha = alpha),
+                            tint = Color.Gray
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("No transactions found", color = Color.Gray, modifier = Modifier.graphicsLayer(alpha = alpha))
+                    }
                 }
             } else {
                 val displayList = if (isExpanded) filteredTransactions else filteredTransactions.take(10)
@@ -333,13 +442,16 @@ fun DashboardScreen(
                     items = displayList,
                     key = { it.id }
                 ) { transaction ->
-                    TransactionItem(
-                        transaction = transaction,
-                        onLongClick = {
-                            selectedTransaction = transaction
-                            showActionMenu = true
-                        }
-                    )
+                    Box(modifier = Modifier.animateItem()) {
+                        TransactionItem(
+                            transaction = transaction,
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                selectedTransaction = transaction
+                                showActionMenu = true
+                            }
+                        )
+                    }
                 }
 
                 if (!isExpanded && filteredTransactions.size > 10) {

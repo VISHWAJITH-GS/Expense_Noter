@@ -78,6 +78,9 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
     private val _rangeExpense = mutableDoubleStateOf(0.0)
     val rangeExpense: State<Double> = _rangeExpense
 
+    private val _isLoading = mutableStateOf(false)
+    val isLoading: State<Boolean> = _isLoading
+
     init {
         refreshData()
         loadSettings()
@@ -128,34 +131,39 @@ class ExpenseViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refreshData() {
+        _isLoading.value = true
         viewModelScope.launch(Dispatchers.IO) {
-            val allTransactions = csvManager.readTransactions()
-            val allAccounts = accountsManager.readAccounts()
-            val allLoans = loansManager.readLoans()
-            
-            val filtered = allTransactions.filter { transaction ->
-                isWithinRange(transaction.timestamp, _currentRange.value)
-            }
-            
-            var rIncome = 0.0
-            var rExpense = 0.0
-            filtered.forEach { 
-                if (it.type == TransactionType.INCOME) {
-                    rIncome += it.amount
-                } else {
-                    rExpense += it.amount
+            try {
+                val allTransactions = csvManager.readTransactions()
+                val allAccounts = accountsManager.readAccounts()
+                val allLoans = loansManager.readLoans()
+                
+                val filtered = allTransactions.filter { transaction ->
+                    isWithinRange(transaction.timestamp, _currentRange.value)
                 }
+                
+                var rIncome = 0.0
+                var rExpense = 0.0
+                filtered.forEach { 
+                    if (it.type == TransactionType.INCOME) {
+                        rIncome += it.amount
+                    } else {
+                        rExpense += it.amount
+                    }
+                }
+                
+                _rangeIncome.doubleValue = rIncome
+                _rangeExpense.doubleValue = rExpense
+                _balance.doubleValue = rIncome - rExpense
+                _recentTransactions.value = filtered
+                _bankAccounts.value = allAccounts
+                _loans.value = allLoans
+                
+                // Update widget
+                BalanceWidget.updateAllWidgets(getApplication())
+            } finally {
+                _isLoading.value = false
             }
-            
-            _rangeIncome.doubleValue = rIncome
-            _rangeExpense.doubleValue = rExpense
-            _balance.doubleValue = rIncome - rExpense
-            _recentTransactions.value = filtered
-            _bankAccounts.value = allAccounts
-            _loans.value = allLoans
-            
-            // Update widget
-            BalanceWidget.updateAllWidgets(getApplication())
         }
     }
 

@@ -7,7 +7,7 @@ enum class TransactionType {
 }
 
 enum class PaymentMethod {
-    GPAY, CASH
+    BANK, CASH
 }
 
 data class Transaction(
